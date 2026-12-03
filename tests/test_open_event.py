@@ -91,7 +91,82 @@ def test_should_open_google_meet_app_with_missing_pref_key():
 
 
 @patch("subprocess.run")
-def test_open_url_with_native_app_success(mock_run):
+def test_get_chrome_app_id_chrome_web_app(mock_run):
+    """get_chrome_app_id should return the app ID for a Chrome web app."""
+    mock_run.return_value.stdout = "com.google.Chrome.app.abcdefghijklmnop\n"
+
+    assert open_event.get_chrome_app_id("Google Meet") == "abcdefghijklmnop"
+    mock_run.assert_called_once_with(
+        ["osascript", "-e", 'id of app "Google Meet"'],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+
+@patch("subprocess.run")
+def test_get_chrome_app_id_regular_app(mock_run):
+    """get_chrome_app_id should return None for a non-Chrome-web-app."""
+    mock_run.return_value.stdout = "com.webcatalog.juli.google-meet\n"
+
+    assert open_event.get_chrome_app_id("Google Meet") is None
+
+
+@patch("subprocess.run")
+def test_get_chrome_app_id_app_not_found(mock_run):
+    """get_chrome_app_id should return None when the app cannot be found."""
+    from subprocess import CalledProcessError
+
+    mock_run.side_effect = CalledProcessError(1, ["osascript"])
+
+    assert open_event.get_chrome_app_id("Google Meet") is None
+
+
+@patch("ocu.open_event.get_chrome_app_id", return_value="abcdefghijklmnop")
+@patch("subprocess.run")
+def test_open_url_with_native_app_chrome_web_app(mock_run, _mock_app_id):
+    """open_url_with_native_app should launch Chrome web apps at the given URL."""
+    open_event.open_url_with_native_app(
+        "https://meet.google.com/abc-def-ghi", "Google Meet"
+    )
+
+    mock_run.assert_called_once_with(
+        [
+            "open",
+            "-na",
+            "Google Chrome",
+            "--args",
+            "--app-id=abcdefghijklmnop",
+            "--app-launch-url-for-shortcuts-menu-item="
+            "https://meet.google.com/abc-def-ghi",
+        ],
+        check=True,
+    )
+
+
+@patch("ocu.open_event.get_chrome_app_id", return_value="abcdefghijklmnop")
+@patch("subprocess.run")
+def test_open_url_with_native_app_chrome_web_app_error(mock_run, _mock_app_id):
+    """open_url_with_native_app should fall back to open -a if Chrome fails."""
+    from subprocess import CalledProcessError
+
+    mock_run.side_effect = [CalledProcessError(1, ["open"]), None]
+    stderr_capture = capture_stderr()
+
+    open_event.open_url_with_native_app(
+        "https://meet.google.com/abc-def-ghi", "Google Meet"
+    )
+
+    assert "Failed to open URL in Chrome web app" in stderr_capture.getvalue()
+    mock_run.assert_called_with(
+        ["open", "-a", "Google Meet", "https://meet.google.com/abc-def-ghi"],
+        check=True,
+    )
+
+
+@patch("ocu.open_event.get_chrome_app_id", return_value=None)
+@patch("subprocess.run")
+def test_open_url_with_native_app_success(mock_run, _mock_app_id):
     """open_url_with_native_app should successfully open URL with native app."""
     mock_run.return_value = None
 
@@ -105,9 +180,12 @@ def test_open_url_with_native_app_success(mock_run):
     )
 
 
+@patch("ocu.open_event.get_chrome_app_id", return_value=None)
 @patch("subprocess.run")
 @patch("ocu.open_event.open_url_no_app")
-def test_open_url_with_native_app_subprocess_error(mock_open_no_app, mock_run):
+def test_open_url_with_native_app_subprocess_error(
+    mock_open_no_app, mock_run, _mock_app_id
+):
     """open_url_with_native_app should fallback to browser on subprocess error."""
     from subprocess import CalledProcessError
 
@@ -123,9 +201,12 @@ def test_open_url_with_native_app_subprocess_error(mock_open_no_app, mock_run):
     mock_open_no_app.assert_called_once_with("https://meet.google.com/abc-def-ghi")
 
 
+@patch("ocu.open_event.get_chrome_app_id", return_value=None)
 @patch("subprocess.run")
 @patch("ocu.open_event.open_url_no_app")
-def test_open_url_with_native_app_file_not_found(mock_open_no_app, mock_run):
+def test_open_url_with_native_app_file_not_found(
+    mock_open_no_app, mock_run, _mock_app_id
+):
     """open_url_with_native_app should fallback when app missing."""
     mock_run.side_effect = FileNotFoundError("Application not found")
     stderr_capture = capture_stderr()

@@ -104,9 +104,13 @@ bypassing your web browser entirely.
 
 ### Use Direct Google Meet Links
 
-Opens Google Meet links directly in the Google Meet Desktop application,
-bypassing your web browser entirely. This requires the Google Meet Desktop
-application to be installed through WebCatalog or a similar platform.
+Opens Google Meet links directly in a Google Meet desktop application,
+bypassing your web browser tabs. Google does not offer a native macOS app, so
+this works with either:
+
+- Google Meet installed as a Chrome web app (in Chrome, open
+  meet.google.com and choose **Install page as app**)
+- A third-party wrapper app, such as one installed through WebCatalog
 
 ### Google Meet Desktop Application Name
 
