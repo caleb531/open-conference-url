@@ -26,10 +26,50 @@ def should_open_google_meet_app(url: Optional[str]) -> bool:
     return prefs["use_direct_gmeet"]
 
 
+def get_chrome_app_id(app_name: str) -> Optional[str]:
+    """
+    Return the Chrome web app ID if the given application is a Chrome-installed
+    web app (bundle ID com.google.Chrome.app.<id>); return None otherwise
+    """
+    try:
+        bundle_id = subprocess.run(
+            ["osascript", "-e", f'id of app "{app_name}"'],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+    prefix = "com.google.Chrome.app."
+    if bundle_id.startswith(prefix):
+        return bundle_id[len(prefix) :]
+    return None
+
+
 def open_url_with_native_app(url: str, app_name: str) -> None:
     """
     Open the given URL with the specified native application using macOS open command
     """
+    # Chrome-installed web apps ignore URLs passed via `open -a` and load their
+    # start page instead, so launch the web app through Chrome with the URL as
+    # the launch target
+    chrome_app_id = get_chrome_app_id(app_name)
+    if chrome_app_id:
+        try:
+            subprocess.run(
+                [
+                    "open",
+                    "-na",
+                    "Google Chrome",
+                    "--args",
+                    f"--app-id={chrome_app_id}",
+                    f"--app-launch-url-for-shortcuts-menu-item={url}",
+                ],
+                check=True,
+            )
+            return
+        except subprocess.CalledProcessError as e:
+            print(f"Failed to open URL in Chrome web app: {e}", file=sys.stderr)
     try:
         subprocess.run(["open", "-a", app_name, url], check=True)
     except subprocess.CalledProcessError as e:
